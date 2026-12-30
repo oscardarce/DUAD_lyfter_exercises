@@ -1,6 +1,3 @@
-"""
-Manager de carritos de compra (capa de negocio y persistencia vía ORM).
-"""
 
 from decimal import Decimal
 

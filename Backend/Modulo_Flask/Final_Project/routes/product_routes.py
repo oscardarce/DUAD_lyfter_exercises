@@ -1,10 +1,3 @@
-"""
-Rutas del módulo de productos (/products) con caché en Redis.
-
-- Lectura (GET): permitida para 'admin' y 'client', cacheada con TTL.
-- Escritura (POST, PUT, DELETE): solo 'admin', invalida las keys afectadas.
-"""
-
 from flask import jsonify
 
 from auth import require_auth

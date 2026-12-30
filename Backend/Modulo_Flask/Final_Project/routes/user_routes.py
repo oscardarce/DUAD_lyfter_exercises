@@ -1,9 +1,7 @@
-"""
-Rutas CRUD de administración de usuarios (/users).
+# Rutas CRUD de administración de usuarios (/users).
 
-Todos los endpoints de este módulo requieren rol 'admin' para cumplir con la
-separación de permisos (los clientes consultan su propio perfil en GET /me).
-"""
+# Todos los endpoints de este módulo requieren rol 'admin' para cumplir con la
+# separación de permisos (los clientes consultan su propio perfil en GET /me).
 
 from flask import g, jsonify
 

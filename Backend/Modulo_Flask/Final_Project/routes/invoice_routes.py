@@ -1,7 +1,3 @@
-"""
-Rutas del módulo de ventas, facturas y devoluciones con caché e invalidación.
-"""
-
 from flask import jsonify, request
 
 from auth import assert_owner_or_admin, require_auth, resolve_user_filter

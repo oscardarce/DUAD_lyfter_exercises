@@ -1,10 +1,3 @@
-"""
-Manager de usuarios (capa de negocio y persistencia vía ORM).
-
-No importa nada de Flask: recibe datos Python limpios, gestiona sesiones y
-transacciones con SQLAlchemy y lanza excepciones de dominio.
-"""
-
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash

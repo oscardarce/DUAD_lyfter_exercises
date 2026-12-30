@@ -1,9 +1,3 @@
-"""
-Manager de productos (capa de negocio y persistencia vía ORM).
-
-Encapsula todas las operaciones CRUD de productos sin depender de Flask.
-"""
-
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 

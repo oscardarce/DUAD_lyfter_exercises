@@ -1,7 +1,3 @@
-"""
-Rutas del módulo de autenticación (/register, /login, /me).
-"""
-
 from flask import g, jsonify
 
 from auth import require_auth

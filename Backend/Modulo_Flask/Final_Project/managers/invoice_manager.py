@@ -1,11 +1,3 @@
-"""
-Manager de ventas, facturas y devoluciones (capa de negocio y persistencia).
-
-Todas las operaciones que modifican stock se ejecutan dentro de transacciones
-atómicas con bloqueo de filas (with_for_update) ordenadas por product_id para
-prevenir condiciones de carrera y deadlocks.
-"""
-
 from datetime import datetime, timezone
 from decimal import Decimal
 import uuid
