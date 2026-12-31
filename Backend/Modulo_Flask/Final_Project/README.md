@@ -56,13 +56,13 @@ pip install -r requirements.txt
 
 ## Configuración
 
-Todo se configura en `config.py` usando variables de entorno. Ya trae valores por defecto para trabajar en local, así que solo tienes que cambiarlos si tu base de datos o Redis usan otras credenciales:
+Todo se configura en `config.py` usando variables de entorno. Ya trae valores por defecto para trabajar en local (incluyendo localhost y 6379 para Redis), así que solo tienes que cambiarlos si tu base de datos o Redis usan otras credenciales:
 
 | Variable | Por defecto | Para qué sirve |
 | --- | --- | --- |
 | `DB_NAME` / `DB_USER` / `DB_PASSWORD` | `final_project` / `postgres` / `1234` | Credenciales de PostgreSQL |
 | `DB_HOST` / `DB_PORT` | `localhost` / `5432` | Ubicación de PostgreSQL |
-| `REDIS_HOST` / `REDIS_PORT` / `REDIS_DB` | `localhost` / `6379` / `0` | Conexión a Redis |
+| `REDIS_HOST` / `REDIS_PORT` / `REDIS_DB` | `localhost` / `6379` / `0` | Conexión a Redis (opcional) |
 | `REDIS_PASSWORD` | *(vacío)* | Contraseña de Redis (si tiene) |
 | `PRODUCT_CACHE_TTL` / `INVOICE_CACHE_TTL` | `300` / `600` | Tiempo en caché (segundos) para productos y facturas |
 | `JWT_TOKEN_DURATION_MINUTES` | `60` | Duración de la sesión en minutos |
@@ -73,6 +73,9 @@ Si necesitas cambiar algo rápido en PowerShell antes de correr el proyecto:
 ```powershell
 $env:DB_NAME = "final_project"
 $env:DB_PASSWORD = "tu_password"
+$env:REDIS_HOST = "tu_host_redis"
+$env:REDIS_PORT = "6379"
+$env:REDIS_PASSWORD = "tu_password_redis"
 ```
 
 > **Ojo con PostgreSQL:** Solo crea la base de datos vacía. No hace falta crear tablas a mano ni correr scripts SQL; el proyecto las crea solas al arrancar.
@@ -89,7 +92,7 @@ Con el entorno virtual activo dentro de `Final_Project/`, corre estos 3 pasos en
    python generate_keys.py
    ```
 
-   Esto crea la carpeta `keys/` con `private_key.pem` y `public_key.pem` (Git las ignora automáticamente).
+   Esto crea la carpeta `keys/` con `private_key.pem` y `public_key.pem`. Estas llaves no vienen en el repositorio porque el `.gitignore` ignora los archivos `*.pem` para no subir la llave privada a GitHub, así que cada persona genera las suyas al clonar el proyecto. Funcionan en pareja con RS256: `private_key.pem` firma los tokens al registrarse o iniciar sesión y `public_key.pem` verifica que los tokens sean válidos en cada petición.
 
 2. **Crear las tablas y el admin inicial:**
 
@@ -118,7 +121,7 @@ Para las rutas protegidas hay que enviar el header `Authorization: Bearer <token
 * `GET /` *(Público)* — Revisa si el servidor está activo.
 * `POST /register` y `POST /login` *(Público)* — Registro de clientes e inicio de sesión (devuelven el JWT).
 * `GET /me` *(Admin, Cliente)* — Datos del usuario logueado.
-* `GET`, `POST`, `PUT`, `DELETE /users` y `/users/<id>` *(Solo Admin)* — Gestión completa de usuarios.
+* `GET`, `POST`, `PUT`, `DELETE /users` y `/users/<id>` *(Solo Admin)* — Gestión completa de usuarios (un admin no puede eliminarse ni quitarse su propio rol).
 
 **Productos** *(las consultas `GET` usan caché de 5 min; crear, editar o borrar lo limpia)*
 
@@ -136,7 +139,7 @@ Para las rutas protegidas hay que enviar el header `Authorization: Bearer <token
 * `POST /carts/<cart_id>/checkout` *(Admin o dueño)* — Cierra el carrito, descuenta stock y genera la factura.
 * `GET /invoices` y `GET /invoices/<invoice_number>` *(Admin o dueño)* — Ver historial o detalle de factura (admin puede filtrar por `?user_id=` y `?status=`).
 * `POST /invoices/<invoice_number>/return` *(Admin o dueño)* — Procesa una devolución y devuelve el stock.
-* `POST /invoices`, `PUT` y `DELETE /invoices/<invoice_number>` *(Solo Admin)* — Crear factura directa, editar datos de pago/dirección o eliminarla.
+* `POST /invoices`, `PUT` y `DELETE /invoices/<invoice_number>` *(Solo Admin)* — Crear factura directa, editar datos de pago/dirección o eliminarla (si sigue en estado paid, devuelve el stock antes de borrarla).
 
 **Ejemplo de JSON para el checkout (`POST /carts/<cart_id>/checkout`):**
 

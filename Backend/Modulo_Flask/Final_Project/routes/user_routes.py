@@ -48,6 +48,12 @@ def register_user_routes(app, services):
     @require_auth("admin")
     def update_user(user_id):
         updates = validate_admin_user_update()
+        # Evita que un administrador se quite su propio rol y deje el sistema sin acceso.
+        if g.identity["id"] == user_id and updates.get("role") == "client":
+            raise APIError(
+                "No puede cambiar su propio rol de administrador", 400
+            )
+
         user = user_manager.update_user(user_id, **updates)
         if not user:
             raise APIError("Usuario no encontrado", 404)

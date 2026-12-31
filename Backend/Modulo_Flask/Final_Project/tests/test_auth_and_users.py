@@ -240,3 +240,28 @@ def test_admin_users_crud_and_integrity_protections(
     repeat = client.delete(f"/users/{maria_id}", headers=headers)
     assert repeat.status_code == 404
     assert repeat.get_json()["error"] == "Usuario no encontrado"
+
+
+def test_admin_cannot_remove_own_admin_role(client, admin_auth):
+    admin_id = admin_auth["user"]["id"]
+    headers = admin_auth["headers"]
+
+    # Un admin no puede degradarse a sí mismo a 'client'
+    res = client.put(
+        f"/users/{admin_id}", json={"role": "client"}, headers=headers
+    )
+    assert res.status_code == 400
+    assert res.get_json()["error"] == "No puede cambiar su propio rol de administrador"
+
+    # Pero sí puede actualizar su propia contraseña sin perder el rol
+    upd = client.put(
+        f"/users/{admin_id}", json={"password": "newAdminPass"}, headers=headers
+    )
+    assert upd.status_code == 200
+    assert upd.get_json()["user"]["role"] == "admin"
+    assert (
+        client.post(
+            "/login", json={"username": "admin", "password": "newAdminPass"}
+        ).status_code
+        == 200
+    )

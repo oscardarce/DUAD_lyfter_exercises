@@ -200,8 +200,39 @@ def test_invoice_isolation_and_admin_crud(
     )
     assert client.delete("/invoices/FAC-ADMIN-001", headers=c1_headers).status_code == 403
 
-    # Admin elimina factura -> 200; repetir -> 404
+    # Admin elimina factura pagada -> 200, restaura stock (7 -> 10) y repetir -> 404
     deleted = client.delete("/invoices/FAC-ADMIN-001", headers=a_headers)
     assert deleted.status_code == 200
     assert deleted.get_json()["invoice_number"] == "FAC-ADMIN-001"
+    assert client.get(f"/products/{p1['id']}", headers=a_headers).get_json()["product"]["stock"] == 10
     assert client.delete("/invoices/FAC-ADMIN-001", headers=a_headers).status_code == 404
+
+
+def test_deleting_returned_invoice_does_not_double_restore_stock(
+    client, admin_auth, client_auth, sample_products, valid_checkout_payload
+):
+    p1, _ = sample_products
+    a_headers = admin_auth["headers"]
+    c_headers = client_auth["headers"]
+
+    # Comprar 2 unidades (stock 10 -> 8)
+    cart_id = client.post("/carts", headers=c_headers).get_json()["cart"]["id"]
+    client.post(
+        f"/carts/{cart_id}/items",
+        json={"product_id": p1["id"], "quantity": 2},
+        headers=c_headers,
+    )
+    inv_num = client.post(
+        f"/carts/{cart_id}/checkout",
+        json=valid_checkout_payload,
+        headers=c_headers,
+    ).get_json()["invoice"]["invoice_number"]
+    assert client.get(f"/products/{p1['id']}", headers=a_headers).get_json()["product"]["stock"] == 8
+
+    # Devolver factura (stock 8 -> 10)
+    assert client.post(f"/invoices/{inv_num}/return", headers=c_headers).status_code == 200
+    assert client.get(f"/products/{p1['id']}", headers=a_headers).get_json()["product"]["stock"] == 10
+
+    # Eliminar factura ya devuelta NO debe volver a sumar stock (se mantiene en 10)
+    assert client.delete(f"/invoices/{inv_num}", headers=a_headers).status_code == 200
+    assert client.get(f"/products/{p1['id']}", headers=a_headers).get_json()["product"]["stock"] == 10

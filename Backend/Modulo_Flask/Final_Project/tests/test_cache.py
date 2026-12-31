@@ -136,3 +136,32 @@ def test_api_falls_back_gracefully_when_redis_is_unavailable(
 
     res_invoices = broken_client.get("/invoices", headers=admin_auth["headers"])
     assert res_invoices.status_code == 200
+
+
+def test_deleting_paid_invoice_invalidates_product_cache(
+    client, admin_auth, client_auth, sample_products, valid_checkout_payload
+):
+    p1, _ = sample_products
+    a_headers = admin_auth["headers"]
+    c_headers = client_auth["headers"]
+
+    # Crear factura pagada que descuenta 3 unidades (stock 10 -> 7)
+    inv_num = client.post(
+        "/invoices",
+        json={
+            "user_id": client_auth["user"]["id"],
+            "items": [{"product_id": p1["id"], "quantity": 3}],
+            **valid_checkout_payload,
+        },
+        headers=a_headers,
+    ).get_json()["invoice"]["invoice_number"]
+
+    # Calentar caché del producto (stock 7)
+    assert client.get(f"/products/{p1['id']}", headers=c_headers).headers["X-Cache"] == "MISS"
+    assert client.get(f"/products/{p1['id']}", headers=c_headers).headers["X-Cache"] == "HIT"
+
+    # Eliminar la factura pagada restaura el stock e invalida el caché del producto
+    assert client.delete(f"/invoices/{inv_num}", headers=a_headers).status_code == 200
+    refreshed = client.get(f"/products/{p1['id']}", headers=c_headers)
+    assert refreshed.headers["X-Cache"] == "MISS"
+    assert refreshed.get_json()["product"]["stock"] == 10

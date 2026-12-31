@@ -1,6 +1,16 @@
 # Documentación Técnica — Backend E-Commerce de Mascotas
 
-Tablas
+Diagrama Entidad-Relación
+
+```mermaid
+erDiagram
+    USERS ||--o{ CARTS : "tiene"
+    USERS ||--o{ INVOICES : "realiza"
+    CARTS ||--o{ CART_ITEMS : "contiene"
+    PRODUCTS ||--o{ CART_ITEMS : "esta en"
+    INVOICES ||--o{ INVOICE_ITEMS : "detalla"
+    PRODUCTS ||--o{ INVOICE_ITEMS : "aparece en"
+    CARTS |o--o| INVOICES : "se convierte en"
 
     USERS {
         int id PK
@@ -60,6 +70,13 @@ Tablas
         int quantity
         numeric(12_2) subtotal
     }
+```
+
+Relaciones principales:
+- Un usuario puede tener muchos carritos y muchas facturas (1 a muchos).
+- Un carrito puede tener muchos productos y un producto puede estar en muchos carritos a través de la tabla intermedia cart_items (muchos a muchos).
+- Una factura detalla muchos productos y un producto puede aparecer en muchas facturas a través de invoice_items (muchos a muchos).
+- Un carrito se convierte en máximo una factura (0..1 a 0..1), y cart_id puede quedar vacío si un administrador crea una factura manual.
 
 ## Normalización (1FN, 2FN y 3FN)
 
@@ -78,16 +95,16 @@ Un detalle importante sobre el historial de ventas: En las facturas guardamos el
 
 3. Una factura por carrito: Esto garantiza a nivel de base de datos que un mismo carrito jamás pueda facturarse dos veces, aunque también permitimos que un administrador cree facturas manualmente sin depender de un carrito previo.
 
-4. Control de inventario en tiempo real: Cuando se procesa una compra o una devolución, todo ocurre como una operación única e indivisible. Bloqueamos temporalmente los productos involucrados (siempre en el mismo orden) para evitar que dos clientes compren la última unidad al mismo tiempo y para prevenir bloqueos del sistema. Si un artículo se queda sin stock a mitad del proceso, todo se revierte automáticamente sin dejar cobros ni descuentos a medias.
+4. Control de inventario en tiempo real: Cuando se procesa una compra o una devolución, todo ocurre como una operación única e indivisible. Bloqueamos temporalmente los productos involucrados (siempre en el mismo orden) para evitar que dos clientes compren la última unidad al mismo tiempo y para prevenir bloqueos del sistema. Si un artículo se queda sin stock a mitad del proceso, todo se revierte automáticamente sin dejar cobros ni descuentos a medias. Si un administrador elimina una factura que sigue en estado paid, el stock descontado se restaura antes de borrarla y si ya estaba en estado returned no se vuelve a sumar.
 
 
 ## Sesugirdad
 
-1. Usamos tokens JWT RS256 (una llave privada para crear el pase y una pública para verificarlo), todos con fecha de expiración obligatoria.
+1. Usamos tokens JWT RS256 (una llave privada para crear el pase y una pública para verificarlo), todos con fecha de expiración obligatoria. Las llaves .pem no se suben al repositorio y cada persona genera las suyas ejecutando generate_keys.py.
 
 2. Las contraseñas nunca se guardan como texto visible; se encriptan antes de almacenarse y jamás se incluyen en las respuestas del sistema.
 
-3. El primer administrador se genera de forma segura mediante un script inicial y únicamente un administrador puede crear a otros. Además, verificamos siempre que cada cliente solo pueda ver, editar o devolver sus propios carritos y facturas.
+3. El primer administrador se genera de forma segura mediante un script inicial y únicamente un administrador puede crear a otros. Un administrador no puede eliminarse ni quitarse su propio rol para no dejar el sistema sin administradores. Además, verificamos siempre que cada cliente solo pueda ver, editar o devolver sus propios carritos y facturas.
 
 4. Por seguridad, el sistema nunca almacena números completos de tarjeta ni códigos; solo registra el método de pago, el titular y una referencia (como el número de comprobante SINPE o los últimos 4 dígitos).
 
@@ -112,6 +129,6 @@ Datos sensibles como usarios, sesiones y carritos de compra no se guardan en cac
 
 ## Pruebas automatizadas
 
-Las pruebas corren en una base de datos temporal en memoria (con las mismas que producción) y un simulador de Redis. Además se realizarón 23 pruebastanto los casos exitosos como los posibles errores: permisos de acceso, falta de inventario, integridad histórica de las facturas, devoluciones duplicadas, vencimiento de caché y continuidad del servicio si Redis falla.
+Las pruebas corren en una base de datos temporal en memoria (con las mismas que producción) y un simulador de Redis. Además se realizarón 26 pruebas tanto los casos exitosos como los posibles errores: permisos de acceso, falta de inventario, integridad histórica de las facturas, devoluciones duplicadas, vencimiento de caché y continuidad del servicio si Redis falla.
 
 Mediante el archivo run_tests.py, se ejecutan todas las pruebas de forma automática y obtenemos un resumen claro del estado general del proyecto.

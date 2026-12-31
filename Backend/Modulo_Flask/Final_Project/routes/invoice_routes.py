@@ -146,6 +146,8 @@ def register_invoice_routes(app, services):
         invoice_cache.invalidate_for_user(
             deleted["user_id"], deleted["invoice_number"]
         )
+        if deleted["restored_product_ids"]:
+            product_cache.invalidate_many(deleted["restored_product_ids"])
         return (
             jsonify(
                 message="Factura eliminada correctamente",

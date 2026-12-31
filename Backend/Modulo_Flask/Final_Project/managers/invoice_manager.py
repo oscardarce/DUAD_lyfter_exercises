@@ -198,6 +198,21 @@ class InvoiceManager:
             invoice = session.scalar(stmt)
             return self._to_dict(invoice) if invoice else None
 
+    @staticmethod
+    def _restore_stock_for_items(session, items):
+        """Restaura el stock de los productos bloqueando en orden ascendente de ID."""
+        restored_product_ids = []
+        for item in sorted(items, key=lambda entry: entry.product_id):
+            product = session.scalar(
+                select(Product)
+                .where(Product.id == item.product_id)
+                .with_for_update()
+            )
+            if product:
+                product.stock += item.quantity
+                restored_product_ids.append(product.id)
+        return restored_product_ids
+
     def return_invoice(self, invoice_number):
         """Marca la factura como devuelta y restaura el stock en una sola transacción."""
         with self.Session.begin() as session:
@@ -211,14 +226,7 @@ class InvoiceManager:
             if invoice.status == "returned":
                 raise InvoiceAlreadyReturnedError(invoice_number)
 
-            for item in sorted(invoice.items, key=lambda entry: entry.product_id):
-                product = session.scalar(
-                    select(Product)
-                    .where(Product.id == item.product_id)
-                    .with_for_update()
-                )
-                if product:
-                    product.stock += item.quantity
+            self._restore_stock_for_items(session, invoice.items)
 
             invoice.status = "returned"
             invoice.returned_at = datetime.now(timezone.utc)
@@ -246,14 +254,24 @@ class InvoiceManager:
     def delete_invoice(self, invoice_number):
         with self.Session.begin() as session:
             invoice = session.scalar(
-                select(Invoice).where(Invoice.invoice_number == invoice_number)
+                self._invoice_query()
+                .where(Invoice.invoice_number == invoice_number)
+                .with_for_update()
             )
             if not invoice:
                 return None
 
+            restored_product_ids = []
+            # Si la factura sigue pagada (no devuelta), se restaura el stock antes de eliminarla.
+            if invoice.status == "paid":
+                restored_product_ids = self._restore_stock_for_items(
+                    session, invoice.items
+                )
+
             deleted = {
                 "invoice_number": invoice.invoice_number,
                 "user_id": invoice.user_id,
+                "restored_product_ids": restored_product_ids,
             }
             session.delete(invoice)
         return deleted
